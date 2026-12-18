@@ -1,9 +1,14 @@
 import SwiftSoup
 
+// P2 (2d94ada figcaption; 99b013d address/article/aside/details/dir/figure/
+// footer/header/hgroup/hr/main/ol/search/section/summary): set-verified
+// against upstream HEAD PARAGRAPH_TAGS (48 tags).
 private let paragraphTags: Set<String> = [
-    "body", "blockquote", "caption", "center", "col", "colgroup",
-    "dd", "div", "dl", "dt", "fieldset", "form", "legend",
-    "optgroup", "option", "p", "pre", "table", "td", "textarea",
+    "address", "article", "aside", "body", "blockquote", "caption",
+    "center", "col", "colgroup", "dd", "details", "dir", "div", "dl",
+    "dt", "fieldset", "figcaption", "figure", "footer", "form", "header",
+    "hgroup", "hr", "legend", "main", "ol", "optgroup", "option", "p",
+    "pre", "search", "section", "summary", "table", "td", "textarea",
     "tfoot", "th", "thead", "tr", "ul", "li",
     "h1", "h2", "h3", "h4", "h5", "h6"
 ]

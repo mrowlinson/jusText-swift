@@ -88,6 +88,28 @@ struct TestParagraphMaker {
         #expect(paragraphs[0].charsCountInLinks == 9)  // "Home" + "About"; "\n" not counted
     }
 
+    // P2 (2d94ada, 99b013d): paragraph tags 32 -> 48.
+
+    @Test func testBlockElementsSeparateTextAroundIt() throws {
+        for tag in ["article", "section", "aside", "header", "main", "ol",
+                    "address", "figure", "details", "summary", "hgroup", "search", "dir"] {
+            let html = "<html><body><div>Hello<\(tag)>world</\(tag)>again</div></body></html>"
+            let paragraphs = try makeParagraphs(html: html)
+            #expect(paragraphs.map(\.text) == ["Hello", "world", "again"], "tag \(tag)")
+        }
+    }
+
+    @Test func testHrSeparatesTextAroundIt() throws {
+        let paragraphs = try makeParagraphs(html: "<html><body><div>Hello<hr>world</div></body></html>")
+        #expect(paragraphs.map(\.text) == ["Hello", "world"])
+    }
+
+    @Test func testFigcaptionIsNotGluedToFollowingText() throws {
+        let html = "<html><body><div><figure><figcaption>Photo of a cat</figcaption></figure>Actual article text.</div></body></html>"
+        let paragraphs = try makeParagraphs(html: html)
+        #expect(paragraphs.map(\.text) == ["Photo of a cat", "Actual article text."])
+    }
+
     @Test func testLinks() throws {
         let html = """
         <html><body><p>Visit <a href="#">click here</a> for more.</p></body></html>
