@@ -7,7 +7,12 @@ public enum ParagraphClass: String, Sendable {
 public final class Paragraph: @unchecked Sendable {
     public let domPath: String
     public let xpath: String
-    public internal(set) var textNodes: [String] = []
+    // P10 (6ecd336): any textNodes mutation (appendText, direct assignment in
+    // tests/callers, append) invalidates the cached text via didSet.
+    public internal(set) var textNodes: [String] = [] {
+        didSet { _cachedText = nil }
+    }
+    private var _cachedText: String? = nil
     public internal(set) var charsCountInLinks: Int = 0
     public internal(set) var tagsCount: Int = 0
     public internal(set) var cfClass: ParagraphClass = .bad
@@ -22,10 +27,19 @@ public final class Paragraph: @unchecked Sendable {
         domPath.range(of: #"\bh\d\b"#, options: .regularExpression) != nil
     }
 
+    private static let trimCharacterSet: CharacterSet =
+        CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}\u{FFFE}"))
+
     /// Join all textNodes with "", strip leading/trailing whitespace, then normalize whitespace.
+    /// P10 (6ecd336): computed once and cached until textNodes mutates.
+    /// Trim set includes newlines (upstream .strip()) and BOM chars (P8):
+    /// P4 blank separator nodes can leave a trailing newline run here.
     public var text: String {
+        if let cached = _cachedText { return cached }
         let joined = textNodes.joined()
-        return normalizeWhitespace(joined.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}\u{FFFE}")))) // P8 (9fa2b06): trim newlines+BOM
+        let computed = normalizeWhitespace(joined.trimmingCharacters(in: Self.trimCharacterSet))
+        _cachedText = computed
+        return computed
     }
 
     /// Character count of the normalized text (mirrors Python's __len__).
