@@ -58,6 +58,36 @@ struct TestParagraphMaker {
         #expect(paragraphs[1].text == "Second")
     }
 
+    // P4 (3770071): blank text node kept as word separator.
+
+    @Test func testInlineWhitespaceSeparatesWords() throws {
+        let html = "<html><body><p><b>Hello</b> <i>world</i></p></body></html>"
+        let paragraphs = try makeParagraphs(html: html)
+        #expect(paragraphs.count == 1)
+        #expect(paragraphs[0].text == "Hello world")
+        #expect(paragraphs[0].wordsCount == 2)
+    }
+
+    @Test func testBlankOnlyParagraphIsNotEmitted() throws {
+        let html = "<html><body><p>First</p><p> </p><p>Second</p></body></html>"
+        let paragraphs = try makeParagraphs(html: html)
+        #expect(paragraphs.map(\.text) == ["First", "Second"])
+    }
+
+    @Test func testBrNewlineBrStillSplits() throws {
+        let html = "<html><body><p>First<br>\n<br>Second</p></body></html>"
+        let paragraphs = try makeParagraphs(html: html)
+        #expect(paragraphs.map(\.text) == ["First", "Second"])
+    }
+
+    @Test func testWhitespaceBetweenLinksSeparatesButIsNotLinkText() throws {
+        let html = "<html><body><p><a href='#'>Home</a>\n<a href='#'>About</a></p></body></html>"
+        let paragraphs = try makeParagraphs(html: html)
+        #expect(paragraphs.count == 1)
+        #expect(paragraphs[0].text == "Home\nAbout")
+        #expect(paragraphs[0].charsCountInLinks == 9)  // "Home" + "About"; "\n" not counted
+    }
+
     @Test func testLinks() throws {
         let html = """
         <html><body><p>Visit <a href="#">click here</a> for more.</p></body></html>

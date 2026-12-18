@@ -45,7 +45,9 @@ private final class ParagraphMakerVisitor: NodeVisitor {
     func head(_ node: Node, _ depth: Int) throws {
         if let textNode = node as? TextNode {
             let text = textNode.text()
-            guard !isBlank(text) else { return }
+            // P4 (3770071): keep blank node as word separator, but do not
+            // reset <br> state or count it as link text.
+            guard !isBlank(text) else { current.appendText(text); return }
             let appended = current.appendText(text)
             if inLink { current.charsCountInLinks += appended.count }
             br = false

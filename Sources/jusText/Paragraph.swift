@@ -33,7 +33,9 @@ public final class Paragraph: @unchecked Sendable {
 
     public var wordsCount: Int { text.split(separator: " ").count }
 
-    public func containsText() -> Bool { !textNodes.isEmpty }
+    /// P4 (3770071): emit gate is normalized-text non-empty, so a paragraph
+    /// holding only blank separator nodes is not emitted.
+    public func containsText() -> Bool { !text.isEmpty }
 
     @discardableResult
     public func appendText(_ s: String) -> String {
