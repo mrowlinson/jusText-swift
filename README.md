@@ -54,6 +54,7 @@ options.lengthLow      = 70     // chars; below this → short
 options.lengthHigh     = 200    // chars; above this + high stopwords → good
 options.stopwordsLow   = 0.30   // stopword density threshold (low)
 options.stopwordsHigh  = 0.32   // stopword density threshold (high)
+options.maxGoodDistance     = nil     // max neighbour distance in paragraphs (nil = unlimited)
 options.noHeadings          = false   // set true to ignore heading context
 options.boilerplateKeywords = ["sponsored", "advertisement", "sign up"]
                                        // force-bad any block containing these phrases
@@ -81,7 +82,7 @@ Each paragraph is classified independently based on:
 | Condition | Class |
 |---|---|
 | Link density > threshold | `bad` |
-| Contains © symbol | Demote one step (`good` → `neargood`, `short` → `bad`) |
+| Contains © symbol | Demote one step (`good` → `neargood`, `short` → `bad`); applied after the rules above |
 | Inside a `<select>` | `bad` |
 | Matches a `boilerplateKeywords` phrase | `bad` |
 | Length < `lengthLow` and has link chars | `bad` |
@@ -97,6 +98,14 @@ Each paragraph is classified independently based on:
 - `short` blocks surrounded by `bad` neighbours → stay `bad`
 - `neargood` blocks with at least one `good` neighbour → promoted to `good`
 - Headings near `good` content → promoted to `good`
+
+### Notes
+
+- **Preprocessing** removes non-content subtrees (script, style, nav-menu boilerplate, media fallbacks, `<button>`/`<input>`/`<select>`/`<textarea>`, etc.), unwraps `<form>`/`<object>`/`<iframe>` keeping their content, and turns `nav`/`menu`/`dialog`/non-blockquote `footer` into empty `<div>`s so surrounding text stays in separate paragraphs.
+- **Inline whitespace** between inline elements is kept as a word separator (never glues words together); newline runs inside paragraph text appear as `\n`. Word counting splits on any whitespace.
+- **BOM characters** U+FEFF and U+FFFE count as whitespace (blank checks, trimming, and whitespace normalisation).
+- **Empty input**: documents with no element (empty, whitespace-, comment- or BOM-only) return `[]` instead of throwing. `JusTextError.noBody` is deprecated and retained for source compatibility.
+- **String-only input**: `justext` takes an already-decoded `String`. Decoding bytes and BOM/meta-charset sniffing are the caller's job; there is no bytes/`Data` entry point.
 
 ---
 
