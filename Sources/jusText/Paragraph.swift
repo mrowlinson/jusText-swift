@@ -1,3 +1,5 @@
+import Foundation
+
 public enum ParagraphClass: String, Sendable {
     case good, bad, short, nearGood = "neargood"
 }
@@ -23,7 +25,7 @@ public final class Paragraph: @unchecked Sendable {
     /// Join all textNodes with "", strip leading/trailing whitespace, then normalize whitespace.
     public var text: String {
         let joined = textNodes.joined()
-        return normalizeWhitespace(joined.trimmingCharacters(in: .whitespaces))
+        return normalizeWhitespace(joined.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}\u{FFFE}")))) // P8 (9fa2b06): trim newlines+BOM
     }
 
     /// Character count of the normalized text (mirrors Python's __len__).

@@ -5,7 +5,8 @@ func normalizeWhitespace(_ string: String) -> String {
     guard !string.isEmpty else { return string }
 
     // Collect all matches in one pass, then apply in reverse so indices stay valid.
-    let pattern = try! NSRegularExpression(pattern: #"\s+"#)
+    // BOM chars U+FEFF/U+FFFE are not matched by \s but carry no content (upstream 9fa2b06, P8).
+    let pattern = try! NSRegularExpression(pattern: "[\\s\u{FEFF}\u{FFFE}]+")
     let nsString = string as NSString
     let range = NSRange(location: 0, length: nsString.length)
     let matches = pattern.matches(in: string, range: range)
@@ -21,7 +22,10 @@ func normalizeWhitespace(_ string: String) -> String {
 }
 
 func isBlank(_ string: String) -> Bool {
-    string.isEmpty || string.allSatisfy(\.isWhitespace)
+    // P8 (9fa2b06): U+FEFF/U+FFFE count as whitespace for blankness too.
+    string.isEmpty || string.allSatisfy { ch in
+        ch.isWhitespace || ch.unicodeScalars.contains { $0.value == 0xFEFF || $0.value == 0xFFFE }
+    }
 }
 
 /// Return the set of available built-in stoplist language names.
