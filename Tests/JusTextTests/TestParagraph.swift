@@ -1,4 +1,6 @@
+import Foundation
 import Testing
+import os
 @testable import jusText
 
 @Suite("Paragraph text cache")
@@ -31,6 +33,20 @@ struct TestParagraph {
         p.textNodes = ["Hello"]
         #expect(p.text == "Hello")
         p.textNodes.append(" world")
+        #expect(p.text == "Hello world")
+    }
+
+    // Opus MUST-FIX 2: concurrent reads of an unwarmed paragraph must be
+    // safe (lock-guarded cache). Exercised under TSan in the lane gate.
+    @Test func testConcurrentReadsOfUnwarmedParagraph() throws {
+        let p = makeP()
+        p.textNodes = ["Hello   world"]
+        let results = OSAllocatedUnfairLock<[String]>(initialState: [])
+        DispatchQueue.concurrentPerform(iterations: 64) { _ in
+            let t = p.text
+            results.withLock { $0.append(t) }
+        }
+        #expect(results.withLock { $0 }.allSatisfy { $0 == "Hello world" })
         #expect(p.text == "Hello world")
     }
 

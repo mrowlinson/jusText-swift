@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 public enum ParagraphClass: String, Sendable {
     case good, bad, short, nearGood = "neargood"
@@ -10,9 +11,14 @@ public final class Paragraph: @unchecked Sendable {
     // P10 (6ecd336): any textNodes mutation (appendText, direct assignment in
     // tests/callers, append) invalidates the cached text via didSet.
     public internal(set) var textNodes: [String] = [] {
-        didSet { _cachedText = nil }
+        didSet { textCacheLock.withLock { $0 = nil } }
     }
-    private var _cachedText: String? = nil
+    // Opus MUST-FIX 2: the lazy cache write in `text` raced between
+    // concurrent readers of an unwarmed paragraph (Paragraph is
+    // @unchecked Sendable). Guard the cache with a lock so concurrent
+    // reads are safe warmed or not. (Concurrent mutation of textNodes
+    // itself remains the caller's responsibility, as before P10.)
+    private let textCacheLock = OSAllocatedUnfairLock<String?>(initialState: nil)
     public internal(set) var charsCountInLinks: Int = 0
     public internal(set) var tagsCount: Int = 0
     public internal(set) var cfClass: ParagraphClass = .bad
@@ -35,11 +41,13 @@ public final class Paragraph: @unchecked Sendable {
     /// Trim set includes newlines (upstream .strip()) and BOM chars (P8):
     /// P4 blank separator nodes can leave a trailing newline run here.
     public var text: String {
-        if let cached = _cachedText { return cached }
-        let joined = textNodes.joined()
-        let computed = normalizeWhitespace(joined.trimmingCharacters(in: Self.trimCharacterSet))
-        _cachedText = computed
-        return computed
+        textCacheLock.withLock { cached in
+            if let cached { return cached }
+            let joined = textNodes.joined()
+            let computed = normalizeWhitespace(joined.trimmingCharacters(in: Self.trimCharacterSet))
+            cached = computed
+            return computed
+        }
     }
 
     /// Character count of the normalized text (mirrors Python's __len__).
