@@ -84,6 +84,15 @@ struct TestClassifier {
         #expect(p.computedStopwordDensity > 0.32)
     }
 
+    // SHOULD-9: select matched on domPath components, not substrings.
+    @Test func testSelectSubstringDomPathIsNotSelect() throws {
+        let p = Paragraph(domPath: "body.div.selectx", xpath: "/body[1]/div[1]/selectx[1]")
+        let words = Array(repeating: "the", count: 50) + Array(repeating: "word", count: 10)
+        p.textNodes = [words.joined(separator: " ")]
+        classifyParagraphs([p], stoplist: ["the", "a", "and", "of", "in"], options: ClassifierOptions())
+        #expect(p.cfClass == .good)
+    }
+
     @Test func testSelectDomPath() throws {
         let p = Paragraph(domPath: "body.select.option", xpath: "/body[1]/select[1]/option[1]")
         p.textNodes = [String(repeating: "word ", count: 20)]

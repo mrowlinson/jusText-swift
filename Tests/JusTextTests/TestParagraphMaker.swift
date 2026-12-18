@@ -110,6 +110,67 @@ struct TestParagraphMaker {
         #expect(paragraphs.map(\.text) == ["Photo of a cat", "Actual article text."])
     }
 
+    // P1 (8a96691, 1e1cf39, ab4c03d, 99b013d, 3f3676c): preprocessor HEAD sets.
+
+    @Test func testIframeRawTextIsReparsedNotLeaked() throws {
+        // MUST-FIX 3: SwiftSoup iframe content is RAWTEXT; re-parsed as a
+        // fragment, so no literal markup reaches paragraph text.
+        let paragraphs = try makeParagraphs(html: "<html><body><div>a<iframe><p>b</p></iframe>c</div></body></html>")
+        #expect(paragraphs.map(\.text) == ["a", "b", "c"])
+        for p in paragraphs {
+            #expect(!p.text.contains("<") && !p.text.contains(">"))
+        }
+    }
+
+    @Test func testUnwrapKeepsContent() throws {
+        let form = try makeParagraphs(html: "<html><body><div>Hello <form>beautiful</form> world</div></body></html>")
+        #expect(form.map(\.text) == ["Hello beautiful world"])
+        let object = try makeParagraphs(html: "<html><body><div>Hello <object>beautiful</object> world</div></body></html>")
+        #expect(object.map(\.text) == ["Hello beautiful world"])
+    }
+
+    @Test func testEmptyDivRetagPreservesBoundary() throws {
+        // MUST-FIX 4: nav/menu/dialog -> empty <div> (boundary kept, content gone).
+        for tag in ["nav", "menu", "dialog"] {
+            let paragraphs = try makeParagraphs(html: "<html><body><div>Hello<\(tag)>x</\(tag)>again</div></body></html>")
+            #expect(paragraphs.map(\.text) == ["Hello", "again"], "tag \(tag)")
+        }
+    }
+
+    @Test func testBlockquoteFooterIsKept() throws {
+        let paragraphs = try makeParagraphs(html: "<html><body><blockquote><p>q</p><footer>— A</footer></blockquote></body></html>")
+        #expect(paragraphs.map(\.text) == ["q", "— A"])
+    }
+
+    @Test func testFooterOutsideBlockquoteBecomesEmptyDiv() throws {
+        let paragraphs = try makeParagraphs(html: "<html><body><div>T<footer>© x</footer>u</div></body></html>")
+        #expect(paragraphs.map(\.text) == ["T", "u"])
+    }
+
+    @Test func testRemovedWithContentTags() throws {
+        for tag in ["script", "style", "noscript", "svg", "canvas", "audio", "video",
+                    "template", "applet", "button", "select", "textarea"] {
+            let paragraphs = try makeParagraphs(html: "<html><body><div>keep<\(tag)>drop</\(tag)>after</div></body></html>")
+            #expect(paragraphs.map(\.text) == ["keepafter"], "tag \(tag)")
+        }
+        for html in ["<html><body><div>keep<input value='x'>after</div></body></html>",
+                     "<html><body><div>keep<base href='/'>after</div></body></html>"] {
+            let paragraphs = try makeParagraphs(html: html)
+            #expect(paragraphs.map(\.text) == ["keepafter"], "html: \(html)")
+        }
+    }
+
+    @Test func testStylesheetLinkCommentAndParamRemoved() throws {
+        let html = "<html><head><link rel='stylesheet' href='x.css'></head><body><div>keep<!-- secret --><param name='n'>after</div></body></html>"
+        let body = try preprocessHTML(html)
+        let rendered = try body.html()
+        #expect(!rendered.contains("stylesheet"))
+        #expect(!rendered.contains("secret"))
+        #expect(!rendered.contains("param"))
+        let paragraphs = try ParagraphMaker.makeParagraphs(from: body)
+        #expect(paragraphs.map(\.text) == ["keepafter"])
+    }
+
     @Test func testLinks() throws {
         let html = """
         <html><body><p>Visit <a href="#">click here</a> for more.</p></body></html>

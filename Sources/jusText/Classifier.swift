@@ -30,7 +30,8 @@ public func classifyParagraphs(
         var cls: ParagraphClass
         if linkDensity > options.maxLinkDensity {
             cls = .bad
-        } else if p.domPath.contains("select") {
+        } else if p.domPath.split(separator: ".").contains(where: { $0 == "select" }) {
+            // SHOULD-9: match path components, not substrings ("selectx" is not <select>).
             cls = .bad
         } else if !options.boilerplateKeywords.isEmpty &&
                   options.boilerplateKeywords.contains(where: { text.localizedCaseInsensitiveContains($0) }) {
