@@ -1,5 +1,10 @@
 import Foundation
 
+// SHOULD-2: compiled once at load (was per-call; P4 raised call volume
+// to one per blank node). ICU escapes \x{FEFF}/\x{FFFE} rather than
+// literal noncharacter code points in the pattern.
+private let multipleWhitespacePattern = try! NSRegularExpression(pattern: "[\\s\\x{FEFF}\\x{FFFE}]+")
+
 /// Replace runs of whitespace with "\n" if the run contains a newline/carriage-return, else " ".
 func normalizeWhitespace(_ string: String) -> String {
     guard !string.isEmpty else { return string }
@@ -10,10 +15,9 @@ func normalizeWhitespace(_ string: String) -> String {
     // (normalize_whitespace, mid-text included) and added upstream test
     // test_normalize_byte_order_marks: "hello\u{FEFF}world\u{FFFE}!" -> "hello world !".
     // So the mid-text regex change is upstream-faithful, not a Swift invention.
-    let pattern = try! NSRegularExpression(pattern: "[\\s\u{FEFF}\u{FFFE}]+")
     let nsString = string as NSString
     let range = NSRange(location: 0, length: nsString.length)
-    let matches = pattern.matches(in: string, range: range)
+    let matches = multipleWhitespacePattern.matches(in: string, range: range)
 
     var result = string
     for match in matches.reversed() {
