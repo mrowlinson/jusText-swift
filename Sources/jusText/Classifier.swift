@@ -5,6 +5,16 @@ public struct ClassifierOptions: Sendable {
     public var stopwordsLow: Double = 0.30
     public var stopwordsHigh: Double = 0.32
     public var maxHeadingDistance: Int = 200
+    // P5 (23d74b7 neighbour limit; b4183bf distance-0; 66baa26 exact-distance
+    // off-by-one; 84c251a O(n) rewrite + default None): maximum distance of a
+    // short/near-good paragraph from a neighbouring good/bad paragraph.
+    // Semantics verified in upstream HEAD justext/core.py:29-31 (comment +
+    // MAX_GOOD_DISTANCE_DEFAULT = None) and :481-498 (_prev_neighbours /
+    // _next_neighbours): distance is in PARAGRAPHS (index difference;
+    // short/neargood paragraphs occupy positions), the boundary is
+    // INCLUSIVE (`i - neighbour_index <= max_good_distance`), and nil
+    // means unlimited (float("inf")). Distance 0 finds no neighbour.
+    public var maxGoodDistance: Int? = nil
     public var noHeadings: Bool = false
     public var boilerplateKeywords: Set<String> = []
     public init() {}
@@ -65,32 +75,56 @@ public func classifyParagraphs(
     }
 }
 
-private enum Direction { case prev, next }
-
-private func getNeighbour(
-    _ i: Int,
-    paragraphs: [Paragraph],
-    direction: Direction,
-    ignoreNearGood: Bool
-) -> ParagraphClass {
-    var j = direction == .prev ? i - 1 : i + 1
-    while j >= 0 && j < paragraphs.count {
-        let cls = paragraphs[j].classType
-        if cls == .short || (ignoreNearGood && cls == .nearGood) {
-            j = direction == .prev ? j - 1 : j + 1
-            continue
+// P5 (84c251a): O(n) neighbour arrays replacing per-lookup scans.
+// Mirrors upstream _prev_neighbours (core.py:481-494): for each index, the
+// class of the closest previous paragraph whose class is in `classes`, if
+// it is within maxGoodDistance paragraphs (inclusive, nil = unlimited),
+// else .bad. Evaluated over the paragraphs' classType values at call time:
+// callers materialise arrays for snapshot semantics, except the near-good
+// phase's prev side, which is computed live (see revise phase 3).
+private func prevNeighbourClasses(
+    _ paragraphs: [Paragraph],
+    in classes: Set<ParagraphClass>,
+    maxGoodDistance: Int?
+) -> [ParagraphClass] {
+    var result: [ParagraphClass] = []
+    result.reserveCapacity(paragraphs.count)
+    var neighbour: ParagraphClass = .bad
+    var neighbourIndex: Int? = nil
+    for (i, p) in paragraphs.enumerated() {
+        if let neighbourIndex, maxGoodDistance.map({ i - neighbourIndex <= $0 }) ?? true {
+            result.append(neighbour)
+        } else {
+            result.append(.bad)
         }
-        return cls
+        if classes.contains(p.classType) {
+            neighbour = p.classType
+            neighbourIndex = i
+        }
     }
-    return .bad
+    return result
+}
+
+private func nextNeighbourClasses(
+    _ paragraphs: [Paragraph],
+    in classes: Set<ParagraphClass>,
+    maxGoodDistance: Int?
+) -> [ParagraphClass] {
+    // Upstream _next_neighbours (core.py:497-499): reversed prev scan.
+    Array(prevNeighbourClasses(
+        Array(paragraphs.reversed()), in: classes, maxGoodDistance: maxGoodDistance
+    ).reversed())
 }
 
 /// Context-sensitive revision pass.
 public func reviseParagraphClassification(
     _ paragraphs: [Paragraph],
-    maxHeadingDistance: Int
+    maxHeadingDistance: Int,
+    maxGoodDistance: Int? = nil
 ) {
-    // Phase 1: copy cfClass, promote short headings with a good neighbour nearby
+    // Phase 1: copy cfClass (hoisted copy: classifyParagraphs also presets
+    // classType, upstream 39eb286 hardening), promote short headings with
+    // a good neighbour nearby
     for i in paragraphs.indices {
         let p = paragraphs[i]
         p.classType = p.cfClass
@@ -109,20 +143,27 @@ public func reviseParagraphClassification(
         }
     }
 
-    // Phase 2: classify short paragraphs using neighbour context (stage, then apply)
+    // Phase 2: classify short paragraphs using neighbour context.
+    // Snapshot semantics (core.py:527-551): all four neighbour arrays are
+    // materialised BEFORE any write; revisions are deferred (new_classes
+    // upstream) and applied after the loop, so prev/next never see a
+    // same-phase revision.
+    let goodOrBad: Set<ParagraphClass> = [.good, .bad]
+    let goodBadOrNearGood: Set<ParagraphClass> = [.good, .bad, .nearGood]
+    let prevNeighbours = prevNeighbourClasses(paragraphs, in: goodOrBad, maxGoodDistance: maxGoodDistance)
+    let nextNeighbours = nextNeighbourClasses(paragraphs, in: goodOrBad, maxGoodDistance: maxGoodDistance)
+    let prevOrNearGood = prevNeighbourClasses(paragraphs, in: goodBadOrNearGood, maxGoodDistance: maxGoodDistance)
+    let nextOrNearGood = nextNeighbourClasses(paragraphs, in: goodBadOrNearGood, maxGoodDistance: maxGoodDistance)
     var staged: [Int: ParagraphClass] = [:]
     for i in paragraphs.indices where paragraphs[i].classType == .short {
-        let prev = getNeighbour(i, paragraphs: paragraphs, direction: .prev, ignoreNearGood: true)
-        let next = getNeighbour(i, paragraphs: paragraphs, direction: .next, ignoreNearGood: true)
+        let prev = prevNeighbours[i]
+        let next = nextNeighbours[i]
         if prev == .good && next == .good {
             staged[i] = .good
         } else if prev == .bad && next == .bad {
             staged[i] = .bad
-        } else if prev == .bad &&
-            getNeighbour(i, paragraphs: paragraphs, direction: .prev, ignoreNearGood: false) == .nearGood {
-            staged[i] = .good
-        } else if next == .bad &&
-            getNeighbour(i, paragraphs: paragraphs, direction: .next, ignoreNearGood: false) == .nearGood {
+        } else if (prev == .bad && prevOrNearGood[i] == .nearGood) ||
+                  (next == .bad && nextOrNearGood[i] == .nearGood) {
             staged[i] = .good
         } else {
             staged[i] = .bad
@@ -130,11 +171,33 @@ public func reviseParagraphClassification(
     }
     for (i, cls) in staged { paragraphs[i].classType = cls }
 
-    // Phase 3: revise nearGood paragraphs
-    for i in paragraphs.indices where paragraphs[i].classType == .nearGood {
-        let prev = getNeighbour(i, paragraphs: paragraphs, direction: .prev, ignoreNearGood: true)
-        let next = getNeighbour(i, paragraphs: paragraphs, direction: .next, ignoreNearGood: true)
-        paragraphs[i].classType = (prev == .bad && next == .bad) ? .bad : .good
+    // Phase 3: revise nearGood paragraphs (core.py:553-562). Next neighbours
+    // come from a snapshot array (upstream materialises the reversed list);
+    // prev neighbours are LIVE: a running last-good/bad updated after each
+    // revision, mirroring upstream's lazy _prev_neighbours generator
+    // ("a revised neargood is the previous neighbour of the next one").
+    // With a finite maxGoodDistance the two differ — anchor good within
+    // distance of ng1 but beyond ng2, next bad: live gives ng2=good,
+    // snapshot prev would give bad (see testRevisedNeargoodIsNeighbourOfNext).
+    // With maxGoodDistance == nil both give identical results.
+    let nextSnapshot = nextNeighbourClasses(paragraphs, in: goodOrBad, maxGoodDistance: maxGoodDistance)
+    var lastNeighbour: ParagraphClass = .bad
+    var lastNeighbourIndex: Int? = nil
+    for i in paragraphs.indices {
+        let p = paragraphs[i]
+        if p.classType == .nearGood {
+            let prev: ParagraphClass
+            if let lastNeighbourIndex, maxGoodDistance.map({ i - lastNeighbourIndex <= $0 }) ?? true {
+                prev = lastNeighbour
+            } else {
+                prev = .bad
+            }
+            p.classType = (prev == .bad && nextSnapshot[i] == .bad) ? .bad : .good
+        }
+        if p.classType == .good || p.classType == .bad {
+            lastNeighbour = p.classType
+            lastNeighbourIndex = i
+        }
     }
 
     // Phase 4: more good headings — headings that were bad but aren't cf-bad,

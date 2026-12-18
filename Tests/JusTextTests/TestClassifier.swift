@@ -164,6 +164,50 @@ struct TestClassifier {
         #expect(p2.classType == .bad)
     }
 
+    // --- P5 neighbours (23d74b7, b4183bf, 66baa26, 84c251a) ---
+    // Semantics (upstream HEAD justext/core.py:29-31,481-498): distance in
+    // paragraphs, boundary inclusive (<=), nil = unlimited, 0 = no neighbour.
+
+    private func revisedClasses(_ cfClasses: [ParagraphClass], maxGoodDistance: Int? = nil) -> [ParagraphClass] {
+        let paragraphs = cfClasses.map { cls -> Paragraph in
+            let p = makeP()
+            p.cfClass = cls
+            p.classType = cls
+            return p
+        }
+        reviseParagraphClassification(paragraphs, maxHeadingDistance: 200, maxGoodDistance: maxGoodDistance)
+        return paragraphs.map(\.classType)
+    }
+
+    @Test func testRevisedNeargoodIsNeighbourOfNext() throws {
+        // Upstream test_revised_neargood_paragraph_is_neighbour_of_the_next_one:
+        // anchor good is within distance 1 of ng1 but beyond ng2, next is bad.
+        // LIVE prev revision makes ng2 good; a snapshot prev would leave it bad.
+        #expect(revisedClasses([.good, .nearGood, .nearGood, .bad], maxGoodDistance: 1)
+            == [.good, .good, .good, .bad])
+    }
+
+    @Test func testZeroMaxGoodDistanceFindsNoNeighbour() throws {
+        #expect(revisedClasses([.good, .short, .good], maxGoodDistance: 0) == [.good, .bad, .good])
+        #expect(revisedClasses([.short, .short], maxGoodDistance: 0) == [.bad, .bad])
+    }
+
+    @Test func testExactMaxGoodDistanceIsInclusive() throws {
+        // Upstream test_neighbour_exactly_max_good_distance_away_is_found.
+        #expect(revisedClasses([.good, .short, .short, .good], maxGoodDistance: 2)
+            == [.good, .good, .good, .good])
+        #expect(revisedClasses([.good, .short, .short, .good], maxGoodDistance: 1)
+            == [.good, .bad, .bad, .good])
+    }
+
+    @Test func testNilMaxGoodDistanceIsUnlimited() throws {
+        // Upstream test_none_max_good_distance_has_no_limit (150 shorts).
+        let cfClasses: [ParagraphClass] = [.good] + Array(repeating: .short, count: 150) + [.good]
+        let allGood = Array(repeating: ParagraphClass.good, count: cfClasses.count)
+        #expect(revisedClasses(cfClasses, maxGoodDistance: nil) == allGood)
+        #expect(revisedClasses(cfClasses) == allGood)  // default is nil/unlimited
+    }
+
     // --- Boilerplate keywords ---
 
     @Test func testBoilerplateKeywordForcesBad() throws {

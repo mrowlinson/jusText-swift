@@ -12,7 +12,8 @@ public func justext(
     let body = try preprocessHTML(htmlText)
     let paragraphs = try ParagraphMaker.makeParagraphs(from: body)
     classifyParagraphs(paragraphs, stoplist: stoplist, options: options)
-    reviseParagraphClassification(paragraphs, maxHeadingDistance: options.maxHeadingDistance)
+    reviseParagraphClassification(
+        paragraphs, maxHeadingDistance: options.maxHeadingDistance, maxGoodDistance: options.maxGoodDistance)
     return paragraphs
 }
 
