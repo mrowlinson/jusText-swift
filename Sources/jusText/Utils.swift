@@ -6,6 +6,10 @@ func normalizeWhitespace(_ string: String) -> String {
 
     // Collect all matches in one pass, then apply in reverse so indices stay valid.
     // BOM chars U+FEFF/U+FFFE are not matched by \s but carry no content (upstream 9fa2b06, P8).
+    // Verified against the clone: 9fa2b06 changed MULTIPLE_WHITESPACE_PATTERN
+    // (normalize_whitespace, mid-text included) and added upstream test
+    // test_normalize_byte_order_marks: "hello\u{FEFF}world\u{FFFE}!" -> "hello world !".
+    // So the mid-text regex change is upstream-faithful, not a Swift invention.
     let pattern = try! NSRegularExpression(pattern: "[\\s\u{FEFF}\u{FFFE}]+")
     let nsString = string as NSString
     let range = NSRange(location: 0, length: nsString.length)

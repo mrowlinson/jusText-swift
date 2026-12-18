@@ -50,6 +50,16 @@ struct TestParagraph {
         #expect(p.text == "Hello world")
     }
 
+    // P8 (9fa2b06) + SHOULD-8: Paragraph.text trimCharacterSet covers
+    // leading/trailing U+FEFF/U+FFFE and newlines (upstream .strip()).
+    @Test func testTextTrimsBOMAndNewlines() throws {
+        let p = makeP()
+        p.textNodes = ["\u{FEFF}\nHello\n\u{FFFE}"]
+        #expect(p.text == "Hello")
+        p.textNodes = ["\n\nHello world\n"]
+        #expect(p.text == "Hello world")
+    }
+
     @Test func testRepeatedReadsAreConsistent() throws {
         let p = makeP()
         p.textNodes = ["a  b"]
