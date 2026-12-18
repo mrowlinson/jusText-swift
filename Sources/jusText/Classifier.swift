@@ -16,11 +16,16 @@ public func classifyParagraphs(
     stoplist: Set<String>,
     options: ClassifierOptions
 ) {
+    // P11 (8b9a787 slice): normalize custom stoplist once (strip+lowercase, drop empties).
+    let normalizedStoplist = Set(stoplist.map {
+        $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }.filter { !$0.isEmpty })
+
     for p in paragraphs {
         let linkDensity = p.linksDensity()
         let text = p.text
         let length = p.length
-        let stopwordDensity = p.stopwordsDensity(stoplist)
+        let stopwordDensity = p.stopwordsDensity(normalizedStoplist)
 
         var cls: ParagraphClass
         if linkDensity > options.maxLinkDensity {

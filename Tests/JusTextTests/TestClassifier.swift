@@ -72,6 +72,18 @@ struct TestClassifier {
         #expect(p.cfClass == .bad)
     }
 
+    // P11 (8b9a787 slice): custom stoplist strip+lowercase once in classify.
+
+    @Test func testCustomStoplistIsNormalized() throws {
+        let p = makeP()
+        let words = Array(repeating: "the", count: 50) + Array(repeating: "word", count: 10)
+        p.textNodes = [words.joined(separator: " ")]
+        let stoplist: Set<String> = [" THE ", "A\n", "And", "  ", ""]
+        classifyParagraphs([p], stoplist: stoplist, options: ClassifierOptions())
+        #expect(p.cfClass == .good)
+        #expect(p.computedStopwordDensity > 0.32)
+    }
+
     @Test func testSelectDomPath() throws {
         let p = Paragraph(domPath: "body.select.option", xpath: "/body[1]/select[1]/option[1]")
         p.textNodes = [String(repeating: "word ", count: 20)]
