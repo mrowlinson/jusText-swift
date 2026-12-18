@@ -38,6 +38,7 @@ struct TestStoplists {
         "Tamil": (lines: 6281, sha256: "da94af7857236a664e67bbc40372457c3b9dd3a3246b8be358061e2369a8f831"),
         "Telugu": (lines: 4566, sha256: "00f151ead1bf9b87cf52ab47e5d0e171e625d55dcddb856aa1a740ab0e5607a9"),
         "Ukrainian": (lines: 5025, sha256: "1a6abad58ddf17ad46fbe5418f2cab018f3be7a78066ac655f4810b70477969c"),
+        "Slovak": (lines: 2417, sha256: "2e2d688980e18c77a82a751131ea8b8c24a42051587ec37dfc24ddaa5f083f79"),
     ]
 
     @Test func testBackportedStoplistsMatchUpstreamHEAD() throws {
