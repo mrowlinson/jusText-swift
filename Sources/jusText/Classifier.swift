@@ -22,10 +22,8 @@ public func classifyParagraphs(
         let length = p.length
         let stopwordDensity = p.stopwordsDensity(stoplist)
 
-        let cls: ParagraphClass
+        var cls: ParagraphClass
         if linkDensity > options.maxLinkDensity {
-            cls = .bad
-        } else if text.contains("\u{00A9}") || text.contains("&copy") {
             cls = .bad
         } else if p.domPath.contains("select") {
             cls = .bad
@@ -40,6 +38,17 @@ public func classifyParagraphs(
             cls = .nearGood
         } else {
             cls = .bad
+        }
+
+        // P3 (9aa41df): copyright symbol demotes one step, not force-bad.
+        // boilerplateKeywords branch yields .bad above, so it is unaffected
+        // (demotion only touches .good/.short); context pass can still rescue.
+        if text.contains("\u{00A9}") || text.contains("&copy") {
+            if cls == .good {
+                cls = .nearGood
+            } else if cls == .short {
+                cls = .bad
+            }
         }
 
         p.computedLinkDensity = linkDensity

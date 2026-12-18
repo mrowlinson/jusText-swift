@@ -81,7 +81,7 @@ Each paragraph is classified independently based on:
 | Condition | Class |
 |---|---|
 | Link density > threshold | `bad` |
-| Contains © symbol | `bad` |
+| Contains © symbol | Demote one step (`good` → `neargood`, `short` → `bad`) |
 | Inside a `<select>` | `bad` |
 | Matches a `boilerplateKeywords` phrase | `bad` |
 | Length < `lengthLow` and has link chars | `bad` |

@@ -31,6 +31,47 @@ struct TestClassifier {
         #expect(cls == .bad)
     }
 
+    // P3 (9aa41df): copyright demotes one step instead of force-bad.
+
+    @Test func testCopyrightDemotesGoodToNearGood() throws {
+        let stoplist = Set((0...9).map(String.init))
+        let base = String(repeating: "0 1 2 3 4 5 6 7 8 9 ", count: 12)
+        let plain = makeP(); plain.textNodes = [base]
+        let withCopyright = makeP(); withCopyright.textNodes = [base + "\u{00A9} 2020"]
+        classifyParagraphs([plain, withCopyright], stoplist: stoplist, options: ClassifierOptions())
+        #expect(plain.cfClass == .good)
+        #expect(withCopyright.cfClass == .nearGood)
+    }
+
+    @Test func testCopyrightDemotesShortToBad() throws {
+        let p = makeP()
+        p.textNodes = ["0 1 \u{00A9} 2020"]  // length < lengthLow, no links: base .short
+        let cls = classify(p, stoplist: Set((0...9).map(String.init)))
+        #expect(cls == .bad)
+    }
+
+    @Test func testCopyrightLeavesNearGoodAndBad() throws {
+        let stoplist: Set<String> = ["the"]
+        let nearBase = (Array(repeating: "the", count: 20) + Array(repeating: "word", count: 5)).joined(separator: " ")
+        let near = makeP(); near.textNodes = [nearBase + " \u{00A9}"]
+        let bad = makeP(); bad.textNodes = [String(repeating: "zebra ", count: 30) + "\u{00A9}"]
+        classifyParagraphs([near, bad], stoplist: stoplist, options: ClassifierOptions())
+        #expect(near.cfClass == .nearGood)
+        #expect(bad.cfClass == .bad)
+    }
+
+    @Test func testCopyrightDoesNotRescueKeywordBad() throws {
+        // boilerplateKeywords branch unaffected by P3 demotion (yields .bad)
+        let p = makeP()
+        let stoplist: Set<String> = ["the", "a", "and", "of", "in"]
+        let words = Array(repeating: "the", count: 50) + Array(repeating: "word", count: 10)
+        p.textNodes = [words.joined(separator: " ") + " sign up \u{00A9}"]
+        var options = ClassifierOptions()
+        options.boilerplateKeywords = ["sign up"]
+        classifyParagraphs([p], stoplist: stoplist, options: options)
+        #expect(p.cfClass == .bad)
+    }
+
     @Test func testSelectDomPath() throws {
         let p = Paragraph(domPath: "body.select.option", xpath: "/body[1]/select[1]/option[1]")
         p.textNodes = [String(repeating: "word ", count: 20)]
