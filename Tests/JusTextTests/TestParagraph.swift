@@ -60,6 +60,17 @@ struct TestParagraph {
         #expect(p.text == "Hello world")
     }
 
+    // SHOULD-1 + DECISION-4: tokenisation splits on any whitespace
+    // (upstream text.split()), so P4's "\n" separator is a word break.
+    @Test func testWordsCountSplitsOnAnyWhitespace() throws {
+        let p = makeP()
+        p.textNodes = ["the\ncat"]
+        #expect(p.text == "the\ncat")
+        #expect(p.wordsCount == 2)
+        #expect(p.stopwordsCount(["the"]) == 1)
+        #expect(p.stopwordsDensity(["the"]) == 0.5)
+    }
+
     @Test func testRepeatedReadsAreConsistent() throws {
         let p = makeP()
         p.textNodes = ["a  b"]

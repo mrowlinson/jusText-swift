@@ -53,7 +53,11 @@ public final class Paragraph: @unchecked Sendable {
     /// Character count of the normalized text (mirrors Python's __len__).
     public var length: Int { text.count }
 
-    public var wordsCount: Int { text.split(separator: " ").count }
+    // SHOULD-1 + DECISION-4: split on ANY whitespace like upstream
+    // text.split() (justext/paragraph.py:39-40). P4 keeps "\n" separators
+    // in text, so space-only splitting undercounted words and skewed
+    // stopwordsDensity on pretty-printed HTML ("the\ncat" is 2 words).
+    public var wordsCount: Int { text.split(whereSeparator: \.isWhitespace).count }
 
     /// P4 (3770071): emit gate is normalized-text non-empty, so a paragraph
     /// holding only blank separator nodes is not emitted.
@@ -67,7 +71,8 @@ public final class Paragraph: @unchecked Sendable {
     }
 
     public func stopwordsCount(_ stopwords: Set<String>) -> Int {
-        text.split(separator: " ").filter { stopwords.contains(String($0).lowercased()) }.count
+        // Same any-whitespace tokenisation as wordsCount (paragraph.py:51-52).
+        text.split(whereSeparator: \.isWhitespace).filter { stopwords.contains(String($0).lowercased()) }.count
     }
 
     public func stopwordsDensity(_ stopwords: Set<String>) -> Double {
