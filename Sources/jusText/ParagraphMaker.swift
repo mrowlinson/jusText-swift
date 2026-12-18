@@ -49,7 +49,10 @@ private final class ParagraphMakerVisitor: NodeVisitor {
 
     func head(_ node: Node, _ depth: Int) throws {
         if let textNode = node as? TextNode {
-            let text = textNode.text()
+            // Raw content (upstream SAX characters()); TextNode.text()
+            // normalises newlines to spaces, which would lose the P4
+            // newline separator before appendText can preserve it.
+            let text = textNode.getWholeText()
             // P4 (3770071): keep blank node as word separator, but do not
             // reset <br> state or count it as link text.
             guard !isBlank(text) else { current.appendText(text); return }
