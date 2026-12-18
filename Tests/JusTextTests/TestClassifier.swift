@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import jusText
 
@@ -43,6 +44,15 @@ struct TestClassifier {
         #expect(withCopyright.cfClass == .nearGood)
     }
 
+    // SHOULD-11: the literal "&copy" disjunct demotes the same way.
+    @Test func testCopyrightLiteralDemotesGoodToNearGood() throws {
+        let stoplist = Set((0...9).map(String.init))
+        let base = String(repeating: "0 1 2 3 4 5 6 7 8 9 ", count: 12)
+        let p = makeP(); p.textNodes = [base + "&copy 2020"]
+        let cls = classify(p, stoplist: stoplist)
+        #expect(cls == .nearGood)
+    }
+
     @Test func testCopyrightDemotesShortToBad() throws {
         let p = makeP()
         p.textNodes = ["0 1 \u{00A9} 2020"]  // length < lengthLow, no links: base .short
@@ -82,6 +92,29 @@ struct TestClassifier {
         classifyParagraphs([p], stoplist: stoplist, options: ClassifierOptions())
         #expect(p.cfClass == .good)
         #expect(p.computedStopwordDensity > 0.32)
+    }
+
+    // SHOULD-6: built-in stoplists are already strip+lowercase-normalized
+    // (getStoplist trims+lowers), so P11 normalization inside
+    // classifyParagraphs cannot change their classes or densities. No other
+    // stopwordsDensity caller receives an unnormalized set from classify.
+    @Test func testBuiltinStoplistUnaffectedByNormalization() throws {
+        let builtin = try getStoplist("English")
+        #expect(!builtin.isEmpty)
+        #expect(builtin.allSatisfy {
+            $0 == $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() && !$0.isEmpty
+        })
+        let words = Array(repeating: "the", count: 50) + Array(repeating: "word", count: 10)
+        let p = makeP(); p.textNodes = [words.joined(separator: " ")]
+        let q = makeP(); q.textNodes = [words.joined(separator: " ")]
+        classifyParagraphs([p], stoplist: builtin, options: ClassifierOptions())
+        classifyParagraphs([q], stoplist: Set(builtin.map {
+            $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        }), options: ClassifierOptions())
+        #expect(p.cfClass == .good)
+        #expect(p.computedStopwordDensity > 0)
+        #expect(p.cfClass == q.cfClass)
+        #expect(p.computedStopwordDensity == q.computedStopwordDensity)
     }
 
     // SHOULD-9: select matched on domPath components, not substrings.
