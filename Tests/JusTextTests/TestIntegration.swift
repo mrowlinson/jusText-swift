@@ -75,6 +75,17 @@ struct TestIntegration {
         #expect(!goodParagraphs.isEmpty)
     }
 
+    // P9 (0ef3ba1): no-element documents return [] instead of throwing.
+    @Test func testEmptyDocumentsReturnEmpty() throws {
+        for html in ["", " ", "<!-- comment only -->", "\u{FEFF}", "<html></html>", "<html><body></body></html>"] {
+            let paragraphs = try justext(htmlText: html, stoplist: ["the"])
+            #expect(paragraphs.isEmpty, "empty doc: \(html)")
+        }
+        // Root-element case (P1 sets): lone removed element -> empty -> []
+        let canvas = try justext(htmlText: "<canvas><script>x</script></canvas>", stoplist: ["the"])
+        #expect(canvas.isEmpty)
+    }
+
     @Test func testEmptyHTML() throws {
         let paragraphs = try justext(htmlText: "<html><body></body></html>", language: "English")
         #expect(paragraphs.isEmpty)

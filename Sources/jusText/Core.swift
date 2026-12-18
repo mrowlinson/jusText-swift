@@ -26,7 +26,12 @@ public func preprocessHTML(_ html: String) throws -> Element {
     // synthesised <body>, and a root-level removed element in the source
     // (e.g. a lone <canvas> fragment) lands inside body and is removed by
     // the descendant pass, leaving an empty body -> no paragraphs.
-    guard let body = doc.body() else { throw JusTextError.noBody }
+    // P9 (0ef3ba1): a document with no element (empty / whitespace /
+    // comment-only / BOM-only input) yields an empty body, mirroring
+    // upstream's empty <html> element, so justext() returns [] instead
+    // of throwing (JusTextError.noBody is deprecated, kept for source
+    // compatibility).
+    guard let body = doc.body() else { return try doc.createElement("body") }
     return body
 }
 

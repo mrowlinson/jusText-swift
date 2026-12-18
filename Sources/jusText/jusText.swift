@@ -1,5 +1,8 @@
 public enum JusTextError: Error, Sendable, Equatable {
     case missingStoplist(String)
+    /// Retained for source compatibility: empty/no-body documents return
+    /// [] from justext() since P9 (0ef3ba1) instead of throwing noBody.
+    @available(*, deprecated, message: "Empty documents now return [] from justext(); noBody is retained for source compatibility")
     case noBody
 }
 
